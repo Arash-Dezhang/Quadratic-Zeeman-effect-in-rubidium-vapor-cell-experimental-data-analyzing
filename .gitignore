@@ -1,207 +1,142 @@
-# Byte-compiled / optimized / DLL files
-__pycache__/
-*.py[codz]
-*$py.class
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.optimize import curve_fit
+import sympy as sym
+import math
+from matplotlib import font_manager
+from matplotlib.ticker import MaxNLocator
+from matplotlib.collections import PolyCollection
+from matplotlib import colors as mcolors
+import pandas as pd
+import matplotlib.cm as cm
+plt.rc('text', usetex=True)
+plt.rc('font', family='times new roman')
+colors = cm.get_cmap('Set1', 9)
+import matplotlib.pyplot as plt
+import numpy as np
+import matplotlib.ticker as ticker
+from matplotlib import cm
+from matplotlib.lines import Line2D
+def dataget(path:str, filename:str, underSampling=1,nanToZero=True):
+    data=np.loadtxt(path+filename)[::,::underSampling]
+    if nanToZero:
+        data[np.isnan(data)] = 0
+        return data
+def model1(t, a ,b, c, omega, gamma1, gamma2, phi):
+    
+    return a*np.sin(omega*2*np.pi*t+phi)*np.exp(-gamma1*t)+ b*np.exp(-gamma2*t)+ c
+def fi(x,a1,b1):
+    return a1*x+b1
+def dam(x,a2,gamma5,c3):
+    return a2*np.exp(-gamma5*x)+c3
+def expfit (t,a3,b3,c3,gamma6,gamma7,omega3):
+    return a3+b3*(np.exp(-gamma6*t))+c3*(np.exp((-gamma6+gamma7)*t))*np.sin(omega3*t)
+def steep(x,A,B):
+    return A*x+B
+path = "your address"
+underSampling = 1
+alpha_R232=[]
+for i in range(755):
+    filename = f"test {i}.dat"
+    data = dataget(path,filename,underSampling)
+    time = data[:,0]
+    rotation = data[:,1]
+    a1=(max(rotation[0:200])-min(rotation[0:200]))/2
+    
 
-# C extensions
-*.so
+    b1=(max(rotation[0:200])+min(rotation[0:200]))/2
+    c1=sum(rotation[-100:])/len(rotation[-100:])
+    init = [a1,b1,c1,1024,28,15,0]
+    popt1, pcov1 = curve_fit(model1, time, rotation, p0=init,maxfev = 16000)
+    rotation_fit1 = model1(time, *popt1)
+ 
+    alpha_R232.append(popt1[0])
+plt.rcParams['font.family'] = 'Times New Roman'
+t_232 = np.arange(0,755,1)
+plt.plot(t_232,alpha_R232,'-*')
+plt.grid()
+plt.show()
+N24 = np.array(alpha_R232[11:]).reshape(12,-1)
+T24 = t_232[11:].reshape(12,-1)
+def modell(t,A,gamma2,ommega2,c,phi):
+    return A*np.sin(ommega2*t+phi)*np.exp(-gamma2*t)+c
+initt24=[0.01,0.02,0.016,0.01,0]
+result24 = []
+result224= []
+for i in range(0,12,1):
+    ai24=(np.max(N24[i])-np.max(N24[i]))/2
+    ci24=(np.max(N24[i])+np.max(N24[i]))/2
+    initt24=[ai24,0.02,0.016,ci24,0]
+    popt324,pcov324=curve_fit(modell,T24[0],N24[i],initt24)
+    t_tab24=np.linspace(0,60,1000)
+    dat_temp24 = modell(t_tab24,*popt324)
+    minmax24=[t_tab24[np.argmin(dat_temp24)],t_tab24[np.argmax(dat_temp24)]]
+    closest_values_indices24 = [np.argmin(np.abs(T24[0] - b)) for b in minmax24]
+    shift24 = N24[i].shape[0]/2
+    closest_values_indices124 = np.array([np.argmin(np.abs(b-popt324[3])) for b in N24[i].reshape(2,-1)])+[0,int(shift24)]
+    print(T24[i][closest_values_indices124])
+    result24.append(T24[i][closest_values_indices24])
+    result224.append(T24[i][closest_values_indices124])
+result24 = np.array(result24).reshape(-1)
+print(result24)
+plt.rc('text', usetex=True)
+plt.rc('font', family='times new roman')
+result224 = np.array(result224).reshape(-1)
+print(result224)
+result224 = np.array(result224).reshape(-1)
+result224 = np.insert(result224, 0, 0)  # Insert 0 at the first position
+print(result224)
 
-# Distribution / packaging
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-share/python-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
-MANIFEST
 
-# PyInstaller
-#  Usually these files are written by a python script from a template
-#  before PyInstaller builds the exe, so as to inject date/other infos into it.
-*.manifest
-*.spec
+m24=np.array(alpha_R232)[result24[1::2]]
+aa24=len(t_232)*1e-6/(m24[0]-m24[-1])
+aaa24=m24[0]
+print(aaa24)
+cc24=m24[-1]
+initdam24=[0.05049055 ,0.00025557,-0.01970981]
+popt524,pcov524=curve_fit(dam,result24[1::2],m24,initdam24)
+perr524 = np.sqrt(np.diag(pcov524))
+dam24=dam(result24[1::2],*popt524)
+a224, gamma524, c324 = popt524
+sigma_a224, sigma_gamma524, sigma_c324 = perr524
+dy_da224 = np.exp(-gamma524 * result24[1::2])  
+dy_dgamma524 = -a224* result24[1::2] * np.exp(-gamma524 * result24[1::2])  
+dy_dc324 = np.ones_like(result24[1::2])
+dam_err24 = np.sqrt((dy_da224 * sigma_a224) ** 2 + (dy_dgamma524 * sigma_gamma524) ** 2 + (dy_dc324 * sigma_c324) ** 2)
+data_errors124 = np.std(m24) * np.ones_like(m24)
+residual24=np.std(m24-dam24)
+plt.figure(figsize=(10, 6))
+plt.errorbar(result24[1::2], m24, yerr=residual24, fmt='o', label='Data with error bars', capsize=5, color='blue')
+plt.plot(result24[1::2], dam24,'--', label='Fitted curve', color='red')
+plt.title('Data with Fitted Curve and Error Bars')
+plt.xlabel('X-axis label')  
+plt.ylabel('Y-axis label')  
+plt.legend()
+plt.grid()
+plt.show()
+phi024=np.arange(np.pi,25*np.pi,np.pi)-np.pi/2
+phi124=np.arange(np.pi/2,25*np.pi,np.pi)-np.pi/2
+a=result224[12]-result224[0]/12*np.pi
+initfi24=[a,0]
+popt424,pcov424=curve_fit(fi,result24,phi024,initfi24)
+combined_phi = np.concatenate([phi024, phi124])
+combined_result = np.concatenate([result24, result224]) 
+fi24_phi024 = fi(result24, *popt424)  
+fi24_phi124 = fi(result224, *popt424)  
+perr424 = np.sqrt(np.diag(pcov424))
+fi_err24 = np.sqrt((result24 ** 2) * perr424[0]**2 + perr424[1]**2)
+fi_err241 = np.sqrt((result224 ** 2) * perr424[0]**2 + perr424[1]**2)
+data_errors24 = np.std(phi024) * 0.1*np.ones_like(phi024)
+data_errors224 = np.std(phi124) * 0.1*np.ones_like(phi124)
+plt.plot(result24, fi24_phi024, '--',label='Fitted curve for phi124', color='red',alpha=0.5)
+plt.errorbar(result24, fi24_phi024, yerr=data_errors24, fmt='o', color='red', label='Fit error bars (phi024)',alpha=0.5)
+plt.errorbar(result224, fi24_phi124, yerr=data_errors224, fmt='o', color='red', label='Fit error bars (phi124)',alpha=0.5)
+plt.show()
 
-# Installer logs
-pip-log.txt
-pip-delete-this-directory.txt
+print(popt524)
 
-# Unit test / coverage reports
-htmlcov/
-.tox/
-.nox/
-.coverage
-.coverage.*
-.cache
-nosetests.xml
-coverage.xml
-*.cover
-*.py.cover
-.hypothesis/
-.pytest_cache/
-cover/
-
-# Translations
-*.mo
-*.pot
-
-# Django stuff:
-*.log
-local_settings.py
-db.sqlite3
-db.sqlite3-journal
-
-# Flask stuff:
-instance/
-.webassets-cache
-
-# Scrapy stuff:
-.scrapy
-
-# Sphinx documentation
-docs/_build/
-
-# PyBuilder
-.pybuilder/
-target/
-
-# Jupyter Notebook
-.ipynb_checkpoints
-
-# IPython
-profile_default/
-ipython_config.py
-
-# pyenv
-#   For a library or package, you might want to ignore these files since the code is
-#   intended to run in multiple environments; otherwise, check them in:
-# .python-version
-
-# pipenv
-#   According to pypa/pipenv#598, it is recommended to include Pipfile.lock in version control.
-#   However, in case of collaboration, if having platform-specific dependencies or dependencies
-#   having no cross-platform support, pipenv may install dependencies that don't work, or not
-#   install all needed dependencies.
-#Pipfile.lock
-
-# UV
-#   Similar to Pipfile.lock, it is generally recommended to include uv.lock in version control.
-#   This is especially recommended for binary packages to ensure reproducibility, and is more
-#   commonly ignored for libraries.
-#uv.lock
-
-# poetry
-#   Similar to Pipfile.lock, it is generally recommended to include poetry.lock in version control.
-#   This is especially recommended for binary packages to ensure reproducibility, and is more
-#   commonly ignored for libraries.
-#   https://python-poetry.org/docs/basic-usage/#commit-your-poetrylock-file-to-version-control
-#poetry.lock
-#poetry.toml
-
-# pdm
-#   Similar to Pipfile.lock, it is generally recommended to include pdm.lock in version control.
-#   pdm recommends including project-wide configuration in pdm.toml, but excluding .pdm-python.
-#   https://pdm-project.org/en/latest/usage/project/#working-with-version-control
-#pdm.lock
-#pdm.toml
-.pdm-python
-.pdm-build/
-
-# pixi
-#   Similar to Pipfile.lock, it is generally recommended to include pixi.lock in version control.
-#pixi.lock
-#   Pixi creates a virtual environment in the .pixi directory, just like venv module creates one
-#   in the .venv directory. It is recommended not to include this directory in version control.
-.pixi
-
-# PEP 582; used by e.g. github.com/David-OConnor/pyflow and github.com/pdm-project/pdm
-__pypackages__/
-
-# Celery stuff
-celerybeat-schedule
-celerybeat.pid
-
-# SageMath parsed files
-*.sage.py
-
-# Environments
-.env
-.envrc
-.venv
-env/
-venv/
-ENV/
-env.bak/
-venv.bak/
-
-# Spyder project settings
-.spyderproject
-.spyproject
-
-# Rope project settings
-.ropeproject
-
-# mkdocs documentation
-/site
-
-# mypy
-.mypy_cache/
-.dmypy.json
-dmypy.json
-
-# Pyre type checker
-.pyre/
-
-# pytype static type analyzer
-.pytype/
-
-# Cython debug symbols
-cython_debug/
-
-# PyCharm
-#  JetBrains specific template is maintained in a separate JetBrains.gitignore that can
-#  be found at https://github.com/github/gitignore/blob/main/Global/JetBrains.gitignore
-#  and can be added to the global gitignore or merged into this file.  For a more nuclear
-#  option (not recommended) you can uncomment the following to ignore the entire idea folder.
-#.idea/
-
-# Abstra
-# Abstra is an AI-powered process automation framework.
-# Ignore directories containing user credentials, local state, and settings.
-# Learn more at https://abstra.io/docs
-.abstra/
-
-# Visual Studio Code
-#  Visual Studio Code specific template is maintained in a separate VisualStudioCode.gitignore 
-#  that can be found at https://github.com/github/gitignore/blob/main/Global/VisualStudioCode.gitignore
-#  and can be added to the global gitignore or merged into this file. However, if you prefer, 
-#  you could uncomment the following to ignore the entire vscode folder
-# .vscode/
-
-# Ruff stuff:
-.ruff_cache/
-
-# PyPI configuration file
-.pypirc
-
-# Cursor
-#  Cursor is an AI-powered code editor. `.cursorignore` specifies files/directories to
-#  exclude from AI features like autocomplete and code analysis. Recommended for sensitive data
-#  refer to https://docs.cursor.com/context/ignore-files
-.cursorignore
-.cursorindexingignore
-
-# Marimo
-marimo/_static/
-marimo/_lsp/
-__marimo__/
+t_232 = np.arange(0,1*755,1)
+plt.plot(t_232,alpha_R232,'-*')
+plt.plot(result24[1::2],np.array(alpha_R232)[result24[1::2]],'*',color='Red' )
+plt.grid()
+plt.show()
